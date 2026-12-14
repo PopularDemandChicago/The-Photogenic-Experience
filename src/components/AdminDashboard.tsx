@@ -31,6 +31,18 @@ type GalleryThumbnailChoice = {
 
 const STILL_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".gif"];
 
+function uploadsByDate(events: AdminEvent[]): { key: string; label: string; events: AdminEvent[] }[] {
+  const groups: { key: string; dateKey: string; label: string; events: AdminEvent[] }[] = [];
+  for (const event of events) {
+    const dateKey = event.date || "undated";
+    const label = event.dateLabel || "No date";
+    const current = groups[groups.length - 1];
+    if (current?.dateKey === dateKey) current.events.push(event);
+    else groups.push({ key: `${dateKey}-${groups.length}`, dateKey, label, events: [event] });
+  }
+  return groups;
+}
+
 function isStillImage(filename: string): boolean {
   const extension = filename.slice(filename.lastIndexOf(".")).toLowerCase();
   return STILL_EXTENSIONS.includes(extension);
@@ -92,6 +104,7 @@ export default function AdminDashboard({ initialAuthed }: { initialAuthed: boole
   const [savingCover, setSavingCover] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [ordering, setOrdering] = useState(false);
   const [host, setHost] = useState("");
 
   const selected = events.find((event) => event.code === selectedCode) ?? null;
@@ -156,6 +169,37 @@ export default function AdminDashboard({ initialAuthed }: { initialAuthed: boole
     } finally {
       setSigningIn(false);
     }
+  }
+
+  async function saveOrder(body: { codes?: string[]; sort?: "date" }) {
+    setOrdering(true);
+    setFormError("");
+    try {
+      const response = await fetch("/api/admin/events", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        setFormError(payload?.error || "Could not save that order.");
+        return;
+      }
+      await loadEvents();
+    } finally {
+      setOrdering(false);
+    }
+  }
+
+  async function moveEvent(code: string, direction: -1 | 1) {
+    const index = events.findIndex((event) => event.code === code);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= events.length) return;
+    const next = [...events];
+    const [item] = next.splice(index, 1);
+    if (!item) return;
+    next.splice(target, 0, item);
+    await saveOrder({ codes: next.filter((event) => event.editable).map((event) => event.code) });
   }
 
   async function signOut() {
@@ -375,9 +419,16 @@ export default function AdminDashboard({ initialAuthed }: { initialAuthed: boole
   }
 
   const activeTab = galleryTabById(tabId);
-  const files = activeTab.kinds.flatMap((fileKind) =>
-    (selected?.files[fileKind] ?? []).map((file) => ({ kind: fileKind, file })),
-  );
+  const files = activeTab.kinds
+    .flatMap((fileKind) => (selected?.files[fileKind] ?? []).map((file) => ({ kind: fileKind, file })))
+    .sort((a, b) => {
+      const stamp = (name: string) => {
+        const match = /^(\d+)/.exec(name);
+        return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
+      };
+      const diff = stamp(a.file) - stamp(b.file);
+      return diff || a.file.localeCompare(b.file, undefined, { numeric: true });
+    });
   const accept = [
     ...new Set(activeTab.kinds.flatMap((fileKind) => GALLERY_KIND_EXTENSIONS[fileKind])),
   ].join(",");
@@ -454,54 +505,90 @@ export default function AdminDashboard({ initialAuthed }: { initialAuthed: boole
           </button>
         </form>
         {loading ? <p className="text-sm text-luxury-chrome">Loading events…</p> : null}
-        <ul className="space-y-2">
-          {events.map((event) => {
-            const total = GALLERY_MEDIA_KINDS.reduce((sum, item) => sum + event.files[item.id].length, 0);
-            const active = event.code === selectedCode;
-            return (
-              <li
-                key={event.code}
-                className={`flex items-stretch rounded-sm border transition-colors ${
-                  active ? "border-accent bg-white/[0.06]" : "border-white/10"
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCode(event.code);
-                    setUploadError("");
-                    setEditing(false);
-                  }}
-                  className="min-w-0 flex-1 px-4 py-3 text-left"
-                >
-                  <span className="block text-sm text-white">{event.title}</span>
-                  <span className="mt-1 block text-[10px] uppercase tracking-[0.16em] text-luxury-chrome">
-                    {event.dateLabel || "No date"} · {event.accessCode ? "Password" : "Public"} · {total}{" "}
-                    {total === 1 ? "file" : "files"}
-                  </span>
-                </button>
-                {event.editable ? (
-                  <div className="flex shrink-0 flex-col justify-center">
-                    <button
-                      type="button"
-                      onClick={() => startEdit(event)}
-                      className="px-3 py-1 text-[10px] uppercase tracking-[0.16em] text-luxury-chrome hover:text-white"
+        {events.length > 1 ? (
+          <button
+            type="button"
+            onClick={() => void saveOrder({ sort: "date" })}
+            disabled={ordering}
+            className="mb-4 text-[10px] uppercase tracking-[0.16em] text-luxury-chrome hover:text-white disabled:opacity-50"
+          >
+            Sort by date
+          </button>
+        ) : null}
+        <div className="space-y-6">
+          {uploadsByDate(events).map((group) => (
+            <section key={group.key}>
+              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-accent-light">
+                {group.label}
+              </h3>
+              <ul className="space-y-2">
+                {group.events.map((event) => {
+                  const total = GALLERY_MEDIA_KINDS.reduce((sum, item) => sum + event.files[item.id].length, 0);
+                  const active = event.code === selectedCode;
+                  return (
+                    <li
+                      key={event.code}
+                      className={`flex items-stretch rounded-sm border transition-colors ${
+                        active ? "border-accent bg-white/[0.06]" : "border-white/10"
+                      }`}
                     >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void removeGallery(event)}
-                      className="px-3 py-1 text-[10px] uppercase tracking-[0.16em] text-luxury-chrome hover:text-white"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedCode(event.code);
+                          setUploadError("");
+                          setEditing(false);
+                        }}
+                        className="min-w-0 flex-1 px-4 py-3 text-left"
+                      >
+                        <span className="block text-sm text-white">{event.title}</span>
+                        <span className="mt-1 block text-[10px] uppercase tracking-[0.16em] text-luxury-chrome">
+                          {event.accessCode ? "Password" : "Public"} · {total} {total === 1 ? "file" : "files"}
+                        </span>
+                      </button>
+                      {event.editable ? (
+                        <div className="flex shrink-0 flex-col justify-center">
+                          <button
+                            type="button"
+                            aria-label={`Move ${event.title} up`}
+                            disabled={ordering || events[0]?.code === event.code}
+                            onClick={() => void moveEvent(event.code, -1)}
+                            className="px-3 py-1 text-[10px] uppercase tracking-[0.16em] text-luxury-chrome hover:text-white disabled:opacity-30"
+                          >
+                            Up
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Move ${event.title} down`}
+                            disabled={ordering || events[events.length - 1]?.code === event.code}
+                            onClick={() => void moveEvent(event.code, 1)}
+                            className="px-3 py-1 text-[10px] uppercase tracking-[0.16em] text-luxury-chrome hover:text-white disabled:opacity-30"
+                          >
+                            Down
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => startEdit(event)}
+                            className="px-3 py-1 text-[10px] uppercase tracking-[0.16em] text-luxury-chrome hover:text-white"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void removeGallery(event)}
+                            className="px-3 py-1 text-[10px] uppercase tracking-[0.16em] text-luxury-chrome hover:text-white"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
       </section>
 
       <section>

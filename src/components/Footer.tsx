@@ -1,21 +1,7 @@
 import Link from "next/link";
 import { GOOGLE_MAPS_SEARCH_URL } from "@/lib/seo";
 import { galleryUrl } from "@/lib/site-url";
-
-const socialLinks = [
-  {
-    label: "Instagram",
-    href: "https://www.instagram.com/thephotogenicexperience/",
-  },
-  {
-    label: "Facebook",
-    href: "https://www.facebook.com/profile.php?id=61594872892350",
-  },
-  {
-    label: "TikTok",
-    href: "https://www.tiktok.com/@thephotogenicexperience",
-  },
-] as const;
+import SocialLinks from "@/components/SocialLinks";
 
 const footerLinks = [
   { href: "/#services", label: "Services" },
@@ -92,20 +78,7 @@ export default function Footer() {
               </li>
             </ul>
             <p className="luxury-label mb-3 mt-8">Follow us</p>
-            <ul className="flex flex-wrap gap-x-5 gap-y-2">
-              {socialLinks.map((social) => (
-                <li key={social.label}>
-                  <a
-                    href={social.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-sm font-light text-luxury-platinum/70 transition-colors hover:text-accent-light"
-                  >
-                    {social.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <SocialLinks className="flex flex-wrap gap-x-5 gap-y-2" />
           </div>
         </div>
 

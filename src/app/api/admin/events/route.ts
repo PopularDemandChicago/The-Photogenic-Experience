@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getClientGallery, listGalleryCodes, listKindFiles, toClientGalleryView } from "@/lib/client-galleries";
-import { createStoredGalleryEvent, readGalleryEvents } from "@/lib/gallery-events-store";
-import { GALLERY_MEDIA_KINDS, normalizeGalleryCode } from "@/lib/gallery-code";
+import {
+  createStoredGalleryEvent,
+  readGalleryEvents,
+  reorderStoredGalleryEvents,
+  sortStoredGalleryEventsByDate,
+} from "@/lib/gallery-events-store";
+import { GALLERY_MEDIA_KINDS, normalizeGalleryCode, orderEvents } from "@/lib/gallery-code";
 
 export async function GET() {
   const denied = await requireAdmin();
@@ -32,6 +37,7 @@ export async function GET() {
       title: gallery.title,
       dateLabel: gallery.dateLabel,
       date: meta?.date,
+      position: meta?.position,
       accessCode: meta?.accessCode,
       thumbnail: meta?.thumbnail,
       editable,
@@ -39,7 +45,32 @@ export async function GET() {
     });
   }
 
-  return NextResponse.json({ events });
+  return NextResponse.json({ events: orderEvents(events) });
+}
+
+export async function PATCH(request: Request) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
+  let body: { codes?: unknown; sort?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Could not save that order." }, { status: 400 });
+  }
+
+  if (body.sort === "date") {
+    await sortStoredGalleryEventsByDate();
+    return NextResponse.json({ ok: true });
+  }
+
+  if (!Array.isArray(body.codes) || body.codes.some((code) => typeof code !== "string")) {
+    return NextResponse.json({ error: "Could not save that order." }, { status: 400 });
+  }
+
+  const reordered = await reorderStoredGalleryEvents(body.codes);
+  if (!reordered.ok) return NextResponse.json({ error: reordered.error }, { status: 400 });
+  return NextResponse.json({ ok: true });
 }
 
 export async function POST(request: Request) {

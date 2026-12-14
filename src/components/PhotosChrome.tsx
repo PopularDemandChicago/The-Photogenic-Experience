@@ -3,6 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { galleryBrowsePath, isGalleryHost, requestHostname } from "@/lib/gallery-host";
 import { siteUrl } from "@/lib/site-url";
+import SocialLinks from "@/components/SocialLinks";
 
 export default async function PhotosChrome({ children }: { children: React.ReactNode }) {
   const headerList = await headers();
@@ -39,6 +40,14 @@ export default async function PhotosChrome({ children }: { children: React.React
         </div>
       </header>
       {children}
+      <footer className="border-t border-white/[0.06]">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 py-8 sm:flex-row md:px-12 lg:px-20">
+          <p className="text-xs text-luxury-chrome">
+            &copy; {new Date().getFullYear()} The Photogenic Experience
+          </p>
+          <SocialLinks className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2" />
+        </div>
+      </footer>
     </div>
   );
 }

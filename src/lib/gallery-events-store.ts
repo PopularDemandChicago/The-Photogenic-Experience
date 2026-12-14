@@ -12,6 +12,8 @@ import {
   writeGalleryFile,
 } from "@/lib/gallery-storage";
 import {
+  compareEventsByDate,
+  orderEvents,
   GALLERY_KIND_EXTENSIONS,
   isGalleryMediaKind,
   normalizeGalleryCode,
@@ -31,6 +33,8 @@ export type StoredGalleryEvent = {
   note?: string;
   accessCode?: string;
   thumbnail?: GalleryThumbnail;
+  /** Set when the admin list has been arranged by hand. */
+  position?: number;
 };
 
 const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
@@ -130,7 +134,14 @@ export async function createStoredGalleryEvent(input: {
     note: "Photos, GIFs, and boomerangs from the booth. Open one to view it, or save the ones you want to keep.",
     accessCode: access.accessCode,
   };
-  await writeGalleryEvents([event, ...events]);
+  if (events.some((item) => Number.isInteger(item.position))) {
+    const ordered = orderEvents(events);
+    const insertAt = ordered.findIndex((existing) => compareEventsByDate(event, existing) < 0);
+    ordered.splice(insertAt === -1 ? ordered.length : insertAt, 0, event);
+    await writeGalleryEvents(ordered.map((item, position) => ({ ...item, position })));
+  } else {
+    await writeGalleryEvents([...events, event]);
+  }
   await ensureEventFolders(code);
   return { ok: true, event };
 }
@@ -186,6 +197,34 @@ export async function updateStoredGalleryEvent(
   next[index] = event;
   await writeGalleryEvents(next);
   return { ok: true, event };
+}
+
+export async function reorderStoredGalleryEvents(
+  codes: string[],
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const events = await readGalleryEvents();
+  const normalized = codes.map((code) => normalizeGalleryCode(code)).filter(Boolean);
+  const byCode = new Map(events.map((event) => [event.code, event]));
+  if (
+    normalized.length !== events.length ||
+    new Set(normalized).size !== normalized.length ||
+    normalized.some((code) => !byCode.has(code))
+  ) {
+    return { ok: false, error: "Refresh the page and try that order again." };
+  }
+
+  await writeGalleryEvents(normalized.map((code, position) => ({ ...byCode.get(code)!, position })));
+  return { ok: true };
+}
+
+export async function sortStoredGalleryEventsByDate(): Promise<{ ok: true }> {
+  const events = await readGalleryEvents();
+  const next = [...events].sort(compareEventsByDate).map((event) => {
+    const { position: _position, ...rest } = event;
+    return rest;
+  });
+  await writeGalleryEvents(next);
+  return { ok: true };
 }
 
 export async function deleteStoredGalleryEvent(

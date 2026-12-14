@@ -4,6 +4,7 @@ import path from "path";
 import { readGalleryEvents, type GalleryThumbnail } from "@/lib/gallery-events-store";
 import { listEventCodes, listGalleryFiles } from "@/lib/gallery-storage";
 import {
+  orderEvents,
   GALLERY_MEDIA_KINDS,
   isGalleryMediaKind,
   normalizeGalleryCode,
@@ -41,21 +42,25 @@ export type ClientGalleryPhoto = {
 export type ClientGalleryRecord = {
   code: string;
   title: string;
+  date?: string;
   dateLabel?: string;
   venue?: string;
   note?: string;
   accessCode?: string;
   thumbnail?: GalleryThumbnail;
+  position?: number;
   photos: ClientGalleryPhoto[];
 };
 
 export type ClientGalleryView = {
   code: string;
   title: string;
+  date?: string;
   dateLabel?: string;
   venue?: string;
   note?: string;
   locked: boolean;
+  position?: number;
   cover?: ClientGalleryImage;
   photos: ClientGalleryImage[];
 };
@@ -120,7 +125,7 @@ export async function listOpenClientGalleries(): Promise<ClientGalleryView[]> {
     if (!gallery || gallery.accessCode) continue;
     views.push(await toClientGalleryView(gallery, true));
   }
-  return views;
+  return orderEvents(views);
 }
 
 export async function getClientGallery(code: string): Promise<ClientGalleryRecord | null> {
@@ -134,7 +139,9 @@ export async function getClientGallery(code: string): Promise<ClientGalleryRecor
   return {
     code: normalized,
     title: stored?.title || listed?.title || titleFromCode(normalized),
+    date: stored?.date || listed?.date,
     dateLabel: stored?.dateLabel || listed?.dateLabel,
+    position: stored?.position,
     venue: listed?.venue,
     note: stored?.note ?? listed?.note,
     accessCode: stored ? stored.accessCode?.trim() || undefined : listed?.accessCode,
@@ -157,7 +164,9 @@ export async function toClientGalleryView(
   return {
     code: gallery.code,
     title: gallery.title,
+    date: gallery.date,
     dateLabel: gallery.dateLabel,
+    position: gallery.position,
     venue: gallery.venue,
     note: gallery.note,
     locked,

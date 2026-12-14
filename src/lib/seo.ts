@@ -10,11 +10,22 @@ export const SITE_DESCRIPTION =
 export const GOOGLE_MAPS_SEARCH_URL =
   "https://www.google.com/maps/search/?api=1&query=The+Photogenic+Experience+Chicago+photo+booth";
 
-export const SOCIAL_PROFILES = [
-  "https://www.instagram.com/thephotogenicexperience/",
-  "https://www.facebook.com/profile.php?id=61594872892350",
-  "https://www.tiktok.com/@thephotogenicexperience",
+export const SOCIAL_LINKS = [
+  {
+    label: "Instagram",
+    href: "https://www.instagram.com/thephotogenicexperience/",
+  },
+  {
+    label: "Facebook",
+    href: "https://www.facebook.com/profile.php?id=61594872892350",
+  },
+  {
+    label: "TikTok",
+    href: "https://www.tiktok.com/@thephotogenicexperience",
+  },
 ] as const;
+
+export const SOCIAL_PROFILES = SOCIAL_LINKS.map((link) => link.href);
 
 const defaultTitle = "Chicago Photo Booth Rental | Luxury Weddings & Events";
 
