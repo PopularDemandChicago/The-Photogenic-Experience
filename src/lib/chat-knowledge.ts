@@ -2,6 +2,7 @@ export const BUSINESS = {
   name: "The Photogenic Experience",
   email: "hello@thephotogenicexperience.com",
   site: "https://www.thephotogenicexperience.com",
+  gallery: "https://gallery.thephotogenicexperience.com",
   region: "Chicago and Chicagoland",
 } as const;
 
@@ -95,7 +96,7 @@ export const OPTIONAL_ADD_ONS = {
     {
       name: "Online Gallery",
       description:
-        "Secure online gallery so you and your guests can view, download, and share photos after the event.",
+        "Open gallery at gallery.thephotogenicexperience.com. Guests view and download their pictures. No password.",
     },
     {
       name: "Additional Hour",
@@ -161,6 +162,7 @@ Policies and facts:
 - Setup: team arrives early; typical setup is about 45–60 minutes before guest use. Breakdown after the booked window.
 - Open-air booths: yes — our Digital booth is open-air; Signature setup is designed for a polished luxury look at the venue with premium backdrop.
 - Hours: inquiries answered quickly; for urgent needs, email ${BUSINESS.email}.
+- CLIENT GALLERIES at ${BUSINESS.gallery} lists public events. Opening an event shows only that event. A direct link looks like ${BUSINESS.gallery}/event-name. Public galleries do not ask for a password. If a gallery page asks for a password, the guest needs the password from the host. Never invent a password or an event link. To resend a link or password, they should email ${BUSINESS.email}. Call this CLIENT GALLERIES.
 
 When someone wants to book, get a quote, check availability, or talk to a human: encourage them to share name, email, phone, event type, date, and venue — or use the in-chat "Send to our team" option. Direct them to email ${BUSINESS.email} for personal follow-up. Do not provide a phone number.
 
@@ -178,6 +180,11 @@ function asksAboutAddOns(text: string): boolean {
 type FaqRule = { match: RegExp; answer: string };
 
 const FAQ_RULES: FaqRule[] = [
+  {
+    match:
+      /where (are|can i (find|see|view)|do i (find|see|view)) (my |our |the )?(photos|pictures|pics|gallery)|find (my |our )?(photos|pictures|pics)|event code|gallery code|client gallery|photos from (my |our |the )event/i,
+    answer: `Your pictures are in CLIENT GALLERIES at ${BUSINESS.gallery}. No password. Open that page to view and download them. If you need the link for one event, email ${BUSINESS.email}.`,
+  },
   {
     match: /digital experience|digital package|digital booth|what'?s included.*digital/i,
     answer: `Our Digital Experience is a modern, interactive booth — ideal for holiday parties, birthdays, corporate events, school functions, and social gatherings. It includes 3 hours of service, unlimited digital photos, GIFs & boomerangs, instant text & email sharing, a custom event overlay, fun props, and professional setup & breakdown. Need more than 3 hours? Our team can quote add-on time.`,

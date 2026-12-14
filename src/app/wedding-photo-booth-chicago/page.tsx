@@ -3,6 +3,7 @@ import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
 import LandingChrome from "@/components/LandingChrome";
 import { buildLandingMetadata, servicePageJsonLd } from "@/lib/seo";
+import { galleryUrl } from "@/lib/site-url";
 
 const path = "/wedding-photo-booth-chicago" as const;
 
@@ -65,6 +66,16 @@ export default function WeddingPhotoBoothChicagoPage() {
               </Link>
             </div>
             <p className="body-copy mt-8 text-sm">
+              Already celebrated?{" "}
+              <Link
+                href={galleryUrl()}
+                className="text-accent-dark underline decoration-accent-dark/30 underline-offset-4 hover:text-accent"
+              >
+                Find your wedding photos
+              </Link>
+              . The gallery is open — no password.
+            </p>
+            <p className="body-copy mt-4 text-sm">
               Planning a brand activation too? See our{" "}
               <Link
                 href="/corporate-photo-booth-chicago"

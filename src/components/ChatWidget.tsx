@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { BUSINESS, QUICK_PROMPTS, shouldSuggestLead } from "@/lib/chat-knowledge";
 
@@ -24,6 +25,7 @@ function newId(): string {
 }
 
 export default function ChatWidget() {
+  const pathname = usePathname();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -154,6 +156,8 @@ export default function ChatWidget() {
       setLeadSending(false);
     }
   };
+
+  if (pathname.startsWith("/admin")) return null;
 
   return (
     <>

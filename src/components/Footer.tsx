@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { GOOGLE_MAPS_SEARCH_URL } from "@/lib/seo";
+import { galleryUrl } from "@/lib/site-url";
 
 const socialLinks = [
   {
@@ -21,6 +22,7 @@ const footerLinks = [
   { href: "/#gallery", label: "Gallery" },
   { href: "/#experience", label: "Experience" },
   { href: "/#contact", label: "Contact" },
+  { href: galleryUrl(), label: "CLIENT GALLERIES" },
   { href: "/wedding-photo-booth-chicago", label: "Wedding Booths" },
   { href: "/corporate-photo-booth-chicago", label: "Corporate Booths" },
 ];

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { galleryUrl } from "@/lib/site-url";
 import LazyAutoplayVideo from "./LazyAutoplayVideo";
 
 type GalleryItem = {
@@ -331,6 +332,15 @@ export default function Gallery() {
             <Link href="#contact" className="btn-primary">
               Check Availability
             </Link>
+            <p className="mt-6 text-sm font-light text-luxury-platinum/70">
+              Looking for pictures from your event?{" "}
+              <Link
+                href={galleryUrl()}
+                className="text-accent-light underline decoration-accent-light/40 underline-offset-4 hover:text-white"
+              >
+                Find your photos
+              </Link>
+            </p>
           </div>
         </div>
       </section>

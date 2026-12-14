@@ -290,6 +290,18 @@
     box-shadow: 0 0 20px rgba(124, 58, 237, 0.2);
   }
 
+  .section-dark input[type="date"].gallery-date {
+    color-scheme: dark;
+    cursor: pointer;
+  }
+
+  .section-dark input[type="date"].gallery-date::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    filter: invert(1);
+    opacity: 0.9;
+    pointer-events: none;
+  }
+
   .luxury-label {
     @apply mb-2 block text-[10px] font-semibold uppercase tracking-[0.22em];
     color: var(--accent-dark);
