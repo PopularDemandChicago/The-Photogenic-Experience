@@ -48,6 +48,10 @@ function isStillImage(filename: string): boolean {
   return STILL_EXTENSIONS.includes(extension);
 }
 
+function filePreviewUrl(code: string, kind: GalleryMediaKind, file: string): string {
+  return `/api/gallery/${code}/${kind}/${encodeURIComponent(file)}`;
+}
+
 function DateField({
   id,
   value,
@@ -839,21 +843,39 @@ export default function AdminDashboard({ initialAuthed }: { initialAuthed: boole
             {files.length === 0 ? (
               <p className="text-sm text-luxury-chrome">Nothing in this tab yet.</p>
             ) : (
-              <ul className="divide-y divide-white/10 border-y border-white/10">
-                {files.map((item) => (
-                  <li key={`${item.kind}/${item.file}`} className="flex items-center justify-between gap-4 py-3">
-                    <span className="truncate text-sm text-white">{item.file}</span>
-                    {selected.editable ? (
-                      <button
-                        type="button"
-                        onClick={() => void removeFile(item.kind, item.file)}
-                        className="shrink-0 text-[10px] uppercase tracking-[0.16em] text-luxury-chrome hover:text-white"
-                      >
-                        Remove
-                      </button>
-                    ) : null}
-                  </li>
-                ))}
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {files.map((item) => {
+                  const src = filePreviewUrl(selected.code, item.kind, item.file);
+                  return (
+                    <li key={`${item.kind}/${item.file}`} className="min-w-0">
+                      <div className="relative aspect-square overflow-hidden rounded-sm border border-white/15 bg-white/[0.04]">
+                        {isStillImage(item.file) ? (
+                          // Event files are served by the gallery route, which the image optimizer does not use.
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        ) : (
+                          <video
+                            src={`${src}#t=0.1`}
+                            muted
+                            playsInline
+                            preload="metadata"
+                            aria-hidden
+                            className="h-full w-full object-cover"
+                          />
+                        )}
+                        {selected.editable ? (
+                          <button
+                            type="button"
+                            onClick={() => void removeFile(item.kind, item.file)}
+                            className="absolute right-1.5 top-1.5 rounded-sm bg-black/80 px-2 py-1 text-[10px] uppercase tracking-[0.14em] text-white hover:bg-black"
+                          >
+                            Remove
+                          </button>
+                        ) : null}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </>
