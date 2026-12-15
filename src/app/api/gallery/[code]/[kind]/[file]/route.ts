@@ -4,7 +4,7 @@ import { ADMIN_COOKIE, hasAdminSession } from "@/lib/admin-auth";
 import { getClientGallery } from "@/lib/client-galleries";
 import { GALLERY_ACCESS_COOKIE, galleryIsUnlocked } from "@/lib/gallery-access";
 import { isGalleryMediaKind, normalizeGalleryCode } from "@/lib/gallery-code";
-import { readGalleryFile } from "@/lib/gallery-storage";
+import { openGalleryFile } from "@/lib/gallery-storage";
 
 export const runtime = "nodejs";
 
@@ -52,19 +52,33 @@ export async function GET(request: Request, { params }: GalleryFileRouteProps) {
     return new Response("This gallery is private.", { status: 401 });
   }
 
-  const bytes = await readGalleryFile(normalized, kind, filename);
-  if (!bytes) return new Response("Not found", { status: 404 });
-
   const extension = path.extname(filename).toLowerCase();
   const download = new URL(request.url).searchParams.get("download") === "1";
-  const disposition = download ? "attachment" : "inline";
+  const range = download ? null : request.headers.get("range");
+  const opened = await openGalleryFile(normalized, kind, filename, range);
+  if (opened.status === 404) return new Response("Not found", { status: 404 });
+  if (opened.status === 416) {
+    return new Response(null, {
+      status: 416,
+      headers: {
+        "Content-Range": `bytes */${opened.totalSize}`,
+        "Accept-Ranges": "bytes",
+      },
+    });
+  }
 
-  return new Response(new Uint8Array(bytes), {
-    headers: {
-      "Content-Type": CONTENT_TYPES[extension] || "application/octet-stream",
-      "Content-Disposition": `${disposition}; filename="${filename}"`,
-      "Cache-Control": "private, max-age=3600",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  const disposition = download ? "attachment" : "inline";
+  const headers: Record<string, string> = {
+    "Content-Type": CONTENT_TYPES[extension] || "application/octet-stream",
+    "Content-Disposition": `${disposition}; filename="${filename}"`,
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "private, max-age=3600",
+    "X-Content-Type-Options": "nosniff",
+  };
+  if (Number.isFinite(opened.contentLength) && opened.contentLength >= 0) {
+    headers["Content-Length"] = String(opened.contentLength);
+  }
+  if (opened.contentRange) headers["Content-Range"] = opened.contentRange;
+
+  return new Response(opened.body as BodyInit, { status: opened.status, headers });
 }

@@ -40,6 +40,7 @@ function GalleryPhoto({
         loop
         autoPlay
         playsInline
+        preload="metadata"
         className="absolute inset-0 h-full w-full object-contain"
       />
     );
@@ -187,22 +188,24 @@ export default function ClientGallery({
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {visible.map((photo, index) => (
               <li key={photo.id} className="group relative">
-                <button
-                  type="button"
-                  onClick={() => setActiveIndex(index)}
-                  className="image-luxury-frame block w-full text-left"
-                >
+                <div className="image-luxury-frame block w-full">
                   <div className="relative aspect-[3/4] bg-luxury-black/50">
                     <GalleryPhoto
                       photo={photo}
                       sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                     />
                   </div>
-                </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveIndex(index)}
+                  className="absolute inset-0 z-10"
+                  aria-label={`View ${photo.alt}`}
+                />
                 <a
                   href={downloadHref(photo.src)}
                   download={photo.downloadName}
-                  className="absolute bottom-3 right-3 rounded-sm border border-white/20 bg-luxury-black/75 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-white backdrop-blur-sm transition-colors hover:border-accent-light hover:text-accent-light"
+                  className="absolute bottom-3 right-3 z-20 rounded-sm border border-white/20 bg-luxury-black/75 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-white backdrop-blur-sm transition-colors hover:border-accent-light hover:text-accent-light"
                 >
                   Save
                 </a>
@@ -259,8 +262,10 @@ export default function ClientGallery({
                 src={activePhoto.src}
                 controls
                 autoPlay
+                muted
                 loop
                 playsInline
+                preload="metadata"
                 className="max-h-[75vh] w-auto max-w-full object-contain"
               />
             ) : activePhoto.src.startsWith("/api/") || activePhoto.kind === "gifs" ? (
