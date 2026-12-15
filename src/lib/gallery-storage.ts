@@ -184,21 +184,19 @@ export async function openGalleryFile(
   try {
     const result = await get(blobPath(code, kind, filename), {
       access: "private",
-      useCache: false,
       headers: range ? { Range: range } : undefined,
     });
     if (!result || result.statusCode !== 200 || !result.stream) return { status: 404 };
     const contentRange = result.headers.get("content-range") ?? undefined;
     const lengthHeader = result.headers.get("content-length");
+    const contentLength = lengthHeader ? Number(lengthHeader) : contentRange ? 0 : result.blob.size;
     if (contentRange) {
-      // iPhone Safari only plays a video when each piece is a fixed-length 206 response.
-      const bytes = Buffer.from(await new Response(result.stream).arrayBuffer());
-      return { status: 206, body: bytes, contentLength: bytes.length, contentRange };
+      return { status: 206, body: result.stream, contentLength, contentRange };
     }
     return {
       status: 200,
       body: result.stream,
-      contentLength: lengthHeader ? Number(lengthHeader) : result.blob.size,
+      contentLength,
     };
   } catch (error) {
     if (!(range && error instanceof BlobError && error.message.includes("416"))) throw error;

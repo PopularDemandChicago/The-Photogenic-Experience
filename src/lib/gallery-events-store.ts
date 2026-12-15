@@ -39,18 +39,25 @@ export type StoredGalleryEvent = {
 
 const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
 
+const EVENTS_CACHE_MS = 20_000;
+let eventsCache: { at: number; events: StoredGalleryEvent[] } | null = null;
+
 export async function readGalleryEvents(): Promise<StoredGalleryEvent[]> {
+  if (eventsCache && Date.now() - eventsCache.at < EVENTS_CACHE_MS) return eventsCache.events;
   const text = await readEventsText();
   if (!text) return [];
   try {
     const parsed = JSON.parse(text) as StoredGalleryEvent[];
-    return Array.isArray(parsed) ? parsed : [];
+    const events = Array.isArray(parsed) ? parsed : [];
+    eventsCache = { at: Date.now(), events };
+    return events;
   } catch {
     return [];
   }
 }
 
 async function writeGalleryEvents(events: StoredGalleryEvent[]) {
+  eventsCache = { at: Date.now(), events };
   await writeEventsText(`${JSON.stringify(events, null, 2)}\n`);
 }
 

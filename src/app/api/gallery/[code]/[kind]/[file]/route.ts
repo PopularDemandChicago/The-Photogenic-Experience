@@ -1,9 +1,9 @@
 import path from "path";
 import { cookies } from "next/headers";
 import { ADMIN_COOKIE, hasAdminSession } from "@/lib/admin-auth";
-import { getClientGallery } from "@/lib/client-galleries";
 import { GALLERY_ACCESS_COOKIE, galleryIsUnlocked } from "@/lib/gallery-access";
 import { isGalleryMediaKind, normalizeGalleryCode } from "@/lib/gallery-code";
+import { readGalleryEvents } from "@/lib/gallery-events-store";
 import { openGalleryFile } from "@/lib/gallery-storage";
 
 export const runtime = "nodejs";
@@ -43,13 +43,17 @@ export async function GET(request: Request, { params }: GalleryFileRouteProps) {
     return new Response("Not found", { status: 404 });
   }
 
-  const gallery = await getClientGallery(normalized);
-  if (!gallery) return new Response("Not found", { status: 404 });
+  const event = (await readGalleryEvents()).find((item) => item.code === normalized);
+  if (!event) return new Response("Not found", { status: 404 });
 
-  const cookieStore = await cookies();
-  const admin = hasAdminSession(cookieStore.get(ADMIN_COOKIE)?.value);
-  if (!admin && !galleryIsUnlocked(cookieStore.get(GALLERY_ACCESS_COOKIE)?.value, gallery)) {
-    return new Response("This gallery is private.", { status: 401 });
+  if (event.accessCode) {
+    const cookieStore = await cookies();
+    const admin = hasAdminSession(cookieStore.get(ADMIN_COOKIE)?.value);
+    const unlocked = galleryIsUnlocked(cookieStore.get(GALLERY_ACCESS_COOKIE)?.value, {
+      code: normalized,
+      accessCode: event.accessCode,
+    });
+    if (!admin && !unlocked) return new Response("This gallery is private.", { status: 401 });
   }
 
   const extension = path.extname(filename).toLowerCase();
@@ -72,10 +76,10 @@ export async function GET(request: Request, { params }: GalleryFileRouteProps) {
     "Content-Type": CONTENT_TYPES[extension] || "application/octet-stream",
     "Content-Disposition": `${disposition}; filename="${filename}"`,
     "Accept-Ranges": "bytes",
-    "Cache-Control": "private, max-age=3600",
+    "Cache-Control": event.accessCode ? "private, max-age=3600" : "public, max-age=86400, immutable",
     "X-Content-Type-Options": "nosniff",
   };
-  if (Number.isFinite(opened.contentLength) && opened.contentLength >= 0) {
+  if (Number.isFinite(opened.contentLength) && opened.contentLength > 0) {
     headers["Content-Length"] = String(opened.contentLength);
   }
   if (opened.contentRange) headers["Content-Range"] = opened.contentRange;

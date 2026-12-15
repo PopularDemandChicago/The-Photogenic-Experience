@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   GALLERY_TABS,
   galleryTabById,
@@ -25,6 +25,45 @@ function downloadHref(src: string): string {
   return `${src}?download=1`;
 }
 
+function GalleryClip({ src }: { src: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [near, setNear] = useState(false);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setNear(entry.isIntersecting),
+      { rootMargin: "240px 0px", threshold: 0.01 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || !near) return;
+    const play = () => {
+      void node.play().catch(() => {});
+    };
+    if (node.readyState >= 2) play();
+    else node.addEventListener("loadeddata", play, { once: true });
+    return () => node.removeEventListener("loadeddata", play);
+  }, [near]);
+
+  return (
+    <video
+      ref={ref}
+      src={near ? src : undefined}
+      muted
+      loop
+      playsInline
+      preload={near ? "auto" : "none"}
+      className="absolute inset-0 h-full w-full object-contain"
+    />
+  );
+}
+
 function GalleryPhoto({
   photo,
   sizes,
@@ -32,19 +71,7 @@ function GalleryPhoto({
   photo: ClientGalleryImage;
   sizes: string;
 }) {
-  if (photo.video) {
-    return (
-      <video
-        src={photo.src}
-        muted
-        loop
-        autoPlay
-        playsInline
-        preload="metadata"
-        className="absolute inset-0 h-full w-full object-contain"
-      />
-    );
-  }
+  if (photo.video) return <GalleryClip src={photo.src} />;
 
   if (photo.src.startsWith("/api/") || photo.kind === "gifs") {
     return (
